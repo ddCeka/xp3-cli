@@ -1,10 +1,10 @@
 [package]
 name = "xp3-cli"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["ddCeka"]
 edition = "2024"
 license = "MIT"
-descriptions = "A cli tool to pack and unpack XP3 archives"
+description = "A cli tool to pack, unpack and inspect XP3 archives"
 
 [[bin]]
 name = "xp3"
@@ -15,3 +15,10 @@ anyhow = "1.0.102"
 clap = { version = "4.5.60", features = ["derive"] }
 tokio = { version = "1.50.0", features = ["io-util"] }
 xp3 = "0.4.2"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
