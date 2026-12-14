@@ -14,11 +14,13 @@ use crate::io_utils::{SyncIo, copy, oneshot_async};
 pub struct UnpackArgs {
     /// Input XP3 archive path
     input_xp3: PathBuf,
-    /// Output path for archive files
-    out_dir: PathBuf,
+    /// Output path for archive files (defaults to current directory)
+    out_dir: Option<PathBuf>,
 }
 
 pub fn run(args: UnpackArgs) -> anyhow::Result<()> {
+    let out_dir = args.out_dir.unwrap_or_else(|| PathBuf::from("."));
+
     let input_xp3 = File::open(&args.input_xp3)
         .with_context(|| format!("cannot open {} for read", args.input_xp3.display()))?;
     let mut archive = oneshot_async(XP3Archive::open(SyncIo(BufReader::new(input_xp3))))
@@ -33,7 +35,7 @@ pub fn run(args: UnpackArgs) -> anyhow::Result<()> {
             continue;
         }
 
-        let mut path = args.out_dir.clone();
+        let mut path = out_dir.clone();
         for comps in entry.name.split('\\') {
             if comps.is_empty() {
                 continue;

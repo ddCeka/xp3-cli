@@ -14,16 +14,29 @@ use crate::io_utils::{AsyncSeek, AsyncWrite, SyncIo, copy, oneshot_async};
 pub struct PackArgs {
     /// Directory for archive files
     input_dir: PathBuf,
-    /// Output XP3 path
-    out_xp3: PathBuf,
+    /// Output XP3 path (defaults to ./<input_dir>.xp3)
+    out_xp3: Option<PathBuf>,
     /// Archive compression level from 0 to 9
     #[arg(short, long)]
     compression: Option<u8>,
 }
 
 pub fn run(args: PackArgs) -> anyhow::Result<()> {
-    let out = File::create(&args.out_xp3)
-        .with_context(|| format!("failed to open {} for write", args.out_xp3.display()))?;
+    let out_xp3 = match args.out_xp3 {
+        Some(path) => path,
+        None => {
+            let stem = args
+                .input_dir
+                .canonicalize()
+                .ok()
+                .and_then(|p| p.file_name().map(|n| n.to_os_string()))
+                .unwrap_or_else(|| "archive".into());
+            PathBuf::from(stem).with_extension("xp3")
+        }
+    };
+
+    let out = File::create(&out_xp3)
+        .with_context(|| format!("failed to open {} for write", out_xp3.display()))?;
 
     let mut writer = oneshot_async(XP3Writer::new(
         XP3Version::Current { minor: 1 },
