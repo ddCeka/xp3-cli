@@ -1,7 +1,7 @@
 use std::{
     fs::{self, File},
     io::{BufReader, BufWriter},
-    path::PathBuf,
+    path::{Component, Path, PathBuf},
 };
 
 use anyhow::Context;
@@ -27,23 +27,27 @@ pub fn run(args: UnpackArgs) -> anyhow::Result<()> {
         .context("invalid input file")?;
 
     for i in 0..archive.entries().len() {
-        let entry = &archive.entries()[i];
-        println!("Extracting: {}", entry.name);
+        let entry_name = archive.entries()[i].name.clone();
 
-        if entry.name.len() > 260 {
-            println!("Skipping {} . File name is too long.", entry.name);
+        if entry_name.len() > 260 {
+            println!("Skipping {}. File name is too long.", entry_name);
             continue;
         }
 
-        let mut path = out_dir.clone();
-        for comps in entry.name.split('\\') {
-            if comps.is_empty() {
-                continue;
-            }
-            path.push(comps);
-        }
+        let Some(safe_rel_path) = sanitize_entry_path(&entry_name) else {
+            eprintln!(
+                "Skipping unsafe path (path traversal detected): {}",
+                entry_name
+            );
+            continue;
+        };
+
+        let path = out_dir.join(safe_rel_path);
+        println!("Extracting: {}", path.display());
+
         if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).unwrap();
+            fs::create_dir_all(parent)
+                .with_context(|| format!("failed to create directory: {}", parent.display()))?;
         }
 
         let mut stream =
@@ -58,4 +62,23 @@ pub fn run(args: UnpackArgs) -> anyhow::Result<()> {
     }
 
     Ok(())
+}
+
+fn sanitize_entry_path(raw_name: &str) -> Option<PathBuf> {
+    let normalized = raw_name.replace('\\', "/");
+    let mut clean_path = PathBuf::new();
+
+    for component in Path::new(&normalized).components() {
+        match component {
+            Component::Normal(part) => clean_path.push(part),
+            Component::CurDir | Component::RootDir => continue,
+            Component::ParentDir | Component::Prefix(_) => return None,
+        }
+    }
+
+    if clean_path.as_os_str().is_empty() {
+        None
+    } else {
+        Some(clean_path)
+    }
 }
