@@ -1,0 +1,17 @@
+[package]
+name = "xp3-cli"
+version = "0.1.0"
+authors = ["ddCeka"]
+edition = "2024"
+license = "MIT"
+descriptions = "A cli tool to pack and unpack XP3 archives"
+
+[[bin]]
+name = "xp3"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.102"
+clap = { version = "4.5.60", features = ["derive"] }
+tokio = { version = "1.50.0", features = ["io-util"] }
+xp3 = "0.4.2"
